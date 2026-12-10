@@ -717,10 +717,18 @@ function uniqueSlug(base) {
   return s;
 }
 
+// Google's favicon service can't reach LAN-only sites, so for private hosts skip it and
+// show the letter fallback (give those tiles an icon, e.g. https://start.sparkbubble.net/icons/x.png).
+function isPrivateHost(host) {
+  return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)
+    || /\.(local|lan|internal|home\.arpa)$/.test(host) || !host.includes('.');
+}
+
 function faviconFor(url) {
   try {
-    const origin = new URL(url).origin;
-    return `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(origin)}&size=128`;
+    const u = new URL(url);
+    if (isPrivateHost(u.hostname)) return '';
+    return `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(u.origin)}&size=128`;
   } catch { return ''; }
 }
 
