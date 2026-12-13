@@ -441,10 +441,18 @@ body.no-animations .tile { animation:none !important; }
 .sp-panel-close:hover { color:var(--text); }
 .sp-rows { max-height:260px; overflow-y:auto; }
 .sp-row {
-  display:grid; grid-template-columns:20px 100px 1fr 28px;
+  display:grid; grid-template-columns:12px 20px 100px 1fr 28px;
   gap:8px; align-items:center; padding:9px 16px;
   border-bottom:0.5px solid var(--border);
 }
+.sp-row.dragging { opacity:0.4; }
+.sp-row.drop-above { box-shadow:inset 0 2px 0 var(--text); }
+.sp-row.drop-below { box-shadow:inset 0 -2px 0 var(--text); }
+.sp-handle {
+  cursor:grab; color:var(--text-3); font-size:13px; line-height:1;
+  text-align:center; user-select:none;
+}
+.sp-handle:hover { color:var(--text); }
 .sp-inp {
   width:100%; padding:6px 8px; font-size:12px; font-family:monospace;
   border:0.5px solid var(--border-md); border-radius:var(--r-sm);
@@ -1087,9 +1095,58 @@ function renderSpRows() {
       if (activeSearchIdx() >= searchProviders().length) setActiveSearchIdx(Math.max(0, searchProviders().length - 1));
       saveStore(); renderSpRows(); updateSearchLabel();
     });
-    row.append(radio, nameInp, urlInp, del);
+    const handle = document.createElement('span');
+    handle.className = 'sp-handle'; handle.textContent = '⠿';
+    handle.title = 'Drag to reorder';
+    // Only the handle starts a drag, so the text inputs stay selectable
+    handle.addEventListener('mousedown', () => { row.draggable = true; });
+    handle.addEventListener('mouseup', () => { row.draggable = false; });
+    row.addEventListener('dragstart', e => {
+      spDragIdx = i;
+      row.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', String(i));
+    });
+    row.addEventListener('dragend', () => {
+      row.draggable = false;
+      spDragIdx = null;
+      container.querySelectorAll('.sp-row').forEach(r => r.classList.remove('dragging', 'drop-above', 'drop-below'));
+    });
+    row.addEventListener('dragover', e => {
+      if (spDragIdx == null) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      const rect = row.getBoundingClientRect();
+      const below = e.clientY > rect.top + rect.height / 2;
+      row.classList.toggle('drop-above', !below);
+      row.classList.toggle('drop-below', below);
+    });
+    row.addEventListener('dragleave', () => row.classList.remove('drop-above', 'drop-below'));
+    row.addEventListener('drop', e => {
+      e.preventDefault();
+      if (spDragIdx == null) return;
+      const below = row.classList.contains('drop-below');
+      let to = i + (below ? 1 : 0);
+      const from = spDragIdx;
+      if (to > from) to--;
+      if (to !== from) moveSearchProvider(from, to);
+    });
+    row.append(handle, radio, nameInp, urlInp, del);
     container.appendChild(row);
   });
+}
+
+let spDragIdx = null;
+
+function moveSearchProvider(from, to) {
+  const providers = searchProviders();
+  const defaultProvider = providers[activeSearchIdx()];
+  const [moved] = providers.splice(from, 1);
+  providers.splice(to, 0, moved);
+  // Keep the same provider as default after the reorder
+  activeProfile().activeSearchIdx = Math.max(0, providers.indexOf(defaultProvider));
+  tempSearchIdx = null;
+  saveStore(); renderSpRows(); updateSearchLabel();
 }
 
 document.getElementById('btn-sp-add').addEventListener('click', () => {
