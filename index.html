@@ -740,7 +740,15 @@ function faviconFor(url) {
   } catch { return ''; }
 }
 
+// Zettelkasten-style timestamp, local time: YYYYMMDDHHmm
+function zettelstamp(d = new Date()) {
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + p(d.getHours()) + p(d.getMinutes());
+}
+
+// Appends -<zettelstamp> before the extension: foo-config.json -> foo-config-202612231430.json
 function doExport(data, filename) {
+  filename = filename.replace(/(\.[^.]+)?$/, '-' + zettelstamp() + '$1');
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const a = Object.assign(document.createElement('a'), {
     href: URL.createObjectURL(blob), download: filename
