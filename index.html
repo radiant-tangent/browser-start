@@ -24,6 +24,7 @@
   --text-2:    #888880;
   --text-3:    #bbb;
   --accent:    #1c1c1a;
+  --on-accent: #fafaf8;
   --danger:    #c0392b;
   --r:         14px;
   --r-sm:      8px;
@@ -40,6 +41,7 @@
     --text-2:    #77776e;
     --text-3:    #444;
     --accent:    #eeeee8;
+    --on-accent: #141413;
     --shadow:    0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.25);
   }
 }
@@ -62,17 +64,16 @@ body {
 .header {
   position:sticky; top:0; z-index:50;
   width:100%; display:flex; justify-content:center;
-  padding:1.25rem 0 1rem;
+  padding:1.25rem 0 0.5rem;
   background:var(--bg);
 }
 .content {
-  flex:1; display:flex; align-items:center; justify-content:center;
-  width:100%; padding:1rem 0;
+  display:flex; align-items:flex-start; justify-content:center;
+  width:100%; padding:0.5rem 0;
 }
 .footer {
-  position:sticky; bottom:0; z-index:50;
   width:100%; display:flex; justify-content:center;
-  padding:1rem 0 1.25rem;
+  padding:0.5rem 0 1.25rem;
   background:var(--bg);
 }
 
@@ -81,7 +82,7 @@ body {
   display:grid;
   grid-template-columns:repeat(auto-fill, 108px);
   gap:18px; justify-content:center;
-  max-width:860px; width:100%;
+  max-width:1200px; width:100%;
 }
 
 /* ── Tile ── */
@@ -169,8 +170,8 @@ body.editing .tile.drag-over { transform:scale(1.05); animation:none; }
 }
 .btn:hover { background:var(--surface2); color:var(--text); }
 .btn svg { flex-shrink:0; }
-.btn-primary { background:var(--accent); color:var(--bg); border-color:transparent; }
-.btn-primary:hover { opacity:0.82; background:var(--accent); color:var(--bg); }
+.btn-primary { background:var(--accent); color:var(--on-accent); border-color:transparent; }
+.btn-primary:hover { opacity:0.82; background:var(--accent); color:var(--on-accent); }
 .btn-danger { color:var(--danger); }
 .btn-danger:hover { background:rgba(192,57,43,0.08); color:var(--danger); }
 
@@ -271,7 +272,7 @@ body.editing .tile.drag-over { transform:scale(1.05); animation:none; }
 /* ── Toast ── */
 #toast {
   position:fixed; bottom:1.5rem; left:50%; transform:translateX(-50%);
-  background:var(--accent); color:var(--bg);
+  background:var(--accent); color:var(--on-accent);
   font-size:13px; padding:8px 20px; border-radius:99px;
   opacity:0; pointer-events:none; transition:opacity 0.2s; z-index:500;
   white-space:nowrap;
@@ -1207,6 +1208,8 @@ function deriveVars(c) {
     '--text-2': c.muted,
     '--text-3': blendColor(c.muted, c.bg, 0.45),
     '--accent': c.accent,
+    // Text on accent: dark or light, whichever contrasts with the accent itself.
+    '--on-accent': luminance(c.accent) > 0.5 ? '#1c1c1a' : '#ffffff',
     '--shadow': isDark
       ? '0 1px 3px rgba(0,0,0,0.3), 0 4px 16px rgba(0,0,0,0.25)'
       : '0 1px 3px rgba(0,0,0,0.06), 0 4px 12px rgba(0,0,0,0.04)',
@@ -1238,7 +1241,7 @@ function applyTheme(id, colors) {
 
 function applyThemeVars(id, colors) {
   const root = document.documentElement;
-  const allVars = ['--bg', '--surface', '--surface2', '--border', '--border-md', '--text', '--text-2', '--text-3', '--accent', '--shadow'];
+  const allVars = ['--bg', '--surface', '--surface2', '--border', '--border-md', '--text', '--text-2', '--text-3', '--accent', '--on-accent', '--shadow'];
   allVars.forEach(v => root.style.removeProperty(v));
   if (id === 'system') return;
   const vars = id === 'custom'
