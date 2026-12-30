@@ -65,7 +65,13 @@ Profiles are identified internally by a slug derived from their name (e.g. "Home
 **Click Done** to exit Edit mode.
 
 ### Icons
-Icons are fetched automatically from each site's favicon. To use a custom icon, paste any image URL into the icon field when adding or editing a tile. If the favicon fails to load, the tile shows the first letter of the name as a fallback.
+Icons are fetched automatically from each site's favicon (via Google's favicon service). To use a custom icon, paste any image URL into the icon field when adding or editing a tile. If no icon loads, the tile shows the first letter of the name as a fallback.
+
+LAN addresses (`192.168.x.x`, `localhost`, names without a dot…) can't go through Google's service, so the page tries, in order:
+1. `icons/<name>.webp` next to the page, where `<name>` is the tile name in lowercase with dashes (a tile named "Book Logger" uses `icons/book-logger.webp`)
+2. the app's own `/favicon.svg`, `/icon.svg`, then `/favicon.ico`
+
+When the start page itself is served over HTTPS, the browser blocks step 2 for `http://` LAN apps (mixed content), so those need an `icons/` file or a custom icon URL.
 
 ### No limit
 The grid reflows to fill whatever width is available. Add as many shortcuts as you like.

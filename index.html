@@ -731,8 +731,8 @@ function uniqueSlug(base) {
   return s;
 }
 
-// Google's favicon service can't reach LAN-only sites, so for private hosts skip it and
-// show the letter fallback (give those tiles an icon, e.g. https://start.sparkbubble.net/icons/x.png).
+// Google's favicon service can't reach LAN-only sites, so private hosts get their own list in
+// iconCandidates() instead.
 function isPrivateHost(host) {
   return /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.)/.test(host)
     || /\.(local|lan|internal|home\.arpa)$/.test(host) || !host.includes('.');
@@ -744,6 +744,39 @@ function faviconFor(url) {
     if (isPrivateHost(u.hostname)) return '';
     return `https://t3.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=${encodeURIComponent(u.origin)}&size=128`;
   } catch { return ''; }
+}
+
+// Icons to try in order for a tile with no custom icon. Public sites: Google's favicon service.
+// LAN sites: this page's own icons/<name>.webp (e.g. "Book Logger" -> icons/book-logger.webp), then
+// the app's own favicon. An http:// LAN app's favicon is blocked on the https page (mixed content),
+// so those need the icons/ file or a custom icon URL.
+function iconCandidates(name, url) {
+  try {
+    const u = new URL(url);
+    if (!isPrivateHost(u.hostname)) return [faviconFor(url)];
+    const out = [];
+    const slug = (name || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+    if (slug) out.push(`icons/${slug}.webp`);
+    let origin = u.origin;
+    try { origin = new URL(rewriteUrl(url)).origin; } catch {}
+    for (const f of ['/favicon.svg', '/icon.svg', '/favicon.ico']) out.push(origin + f);
+    return out;
+  } catch { return []; }
+}
+
+// Load the first candidate that works into img; call onFail if none does. Google's service
+// returns a 16px globe for unknown sites, so a tiny result from it counts as a miss.
+function loadIcon(img, candidates, onFail) {
+  let i = 0;
+  const next = () => {
+    if (i >= candidates.length) { onFail?.(); return; }
+    img.src = candidates[i++];
+  };
+  img.onerror = next;
+  img.onload = () => {
+    if (img.src.includes('gstatic.com/faviconV2') && img.naturalWidth < 48) next();
+  };
+  next();
 }
 
 // Zettelkasten-style timestamp, local time: YYYYMMDDHHmm
@@ -1393,26 +1426,17 @@ function makeTile(tile, idx) {
   if (activeProfile().openNewWindow) { wrap.target = '_blank'; wrap.rel = 'noopener'; }
   wrap.style.animationDelay = (idx * 28) + 'ms';
 
-  const src = tile.icon || faviconFor(tile.url);
-  if (src) {
+  const sources = tile.icon ? [tile.icon] : iconCandidates(tile.name, tile.url);
+  if (sources.length) {
     const img = document.createElement('img');
     img.className = 'tile-img';
-    img.src = src; img.alt = tile.name; img.loading = 'lazy';
-    img.onerror = () => {
+    img.alt = tile.name; img.loading = 'lazy';
+    loadIcon(img, sources, () => {
       const fb = document.createElement('div');
       fb.className = 'tile-fallback';
       fb.textContent = tile.name[0];
       img.replaceWith(fb);
-    };
-    // Fall back to letter if icon is too small (would look blurry)
-    img.onload = () => {
-      if (img.naturalWidth < 48 && !tile.icon) {
-        const fb = document.createElement('div');
-        fb.className = 'tile-fallback';
-        fb.textContent = tile.name[0];
-        img.replaceWith(fb);
-      }
-    };
+    });
     wrap.appendChild(img);
   } else {
     const fb = document.createElement('div');
@@ -1672,9 +1696,16 @@ document.getElementById('rename-save').addEventListener('click', () => {
    8. TILE MODAL
 ══════════════════════════════════════ */
 
-function showPreview(src) {
+// Preview whatever the tile would show: the custom icon, or the first auto icon that loads
+function updatePreview() {
   const img = document.getElementById('icon-preview-img');
-  img.src = src || ''; img.style.display = src ? 'block' : 'none';
+  const icon = document.getElementById('inp-icon').value.trim();
+  const url = document.getElementById('inp-url').value.trim();
+  const name = document.getElementById('inp-name').value.trim();
+  const sources = icon ? [icon] : (url ? iconCandidates(name, /^https?:\/\//i.test(url) ? url : 'https://' + url) : []);
+  img.style.display = sources.length ? 'block' : 'none';
+  if (sources.length) loadIcon(img, sources, () => { img.style.display = 'none'; });
+  else img.removeAttribute('src');
 }
 
 function openTileModal(id) {
@@ -1685,7 +1716,7 @@ function openTileModal(id) {
   document.getElementById('inp-name').value = tile?.name || '';
   document.getElementById('inp-url').value = tile?.url || '';
   document.getElementById('inp-icon').value = tile?.icon || '';
-  showPreview(tile?.icon || (tile ? faviconFor(tile.url) : ''));
+  updatePreview();
   document.getElementById('backdrop').classList.add('open');
   setTimeout(() => document.getElementById('inp-name').focus(), 50);
 }
@@ -1695,13 +1726,8 @@ function closeTileModal() {
   editingTileId = null;
 }
 
-document.getElementById('inp-url').addEventListener('input', () => {
-  if (!document.getElementById('inp-icon').value)
-    showPreview(faviconFor(document.getElementById('inp-url').value.trim()));
-});
-document.getElementById('inp-icon').addEventListener('input', () => {
-  showPreview(document.getElementById('inp-icon').value.trim());
-});
+for (const id of ['inp-name', 'inp-url', 'inp-icon'])
+  document.getElementById(id).addEventListener('input', updatePreview);
 document.getElementById('modal-cancel').addEventListener('click', closeTileModal);
 document.getElementById('backdrop').addEventListener('click', e => {
   if (e.target === document.getElementById('backdrop')) closeTileModal();
