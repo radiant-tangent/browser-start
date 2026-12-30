@@ -58,7 +58,7 @@ Profiles are identified internally by a slug derived from their name (e.g. "Home
 
 **Editing** — click **Edit** in the toolbar, then click any tile to edit its name, URL, or icon.
 
-**Reordering** — in Edit mode, drag a tile onto another to swap positions. The new order saves automatically.
+**Reordering** — in Edit mode, drag a tile to where you want it; the other tiles move aside to show where it will land. Drop it on **+ Add** to move it to the end, or press Esc to cancel. The new order saves automatically. (Mouse only: touch screens don't support dragging here.)
 
 **Deleting** — in Edit mode, click the × that appears in the top-right corner of a tile.
 

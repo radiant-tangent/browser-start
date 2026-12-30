@@ -151,7 +151,6 @@ body.editing .tile:not(.tile-add) .del-btn { display:block; }
 body.editing .tile:not(.tile-add) { animation:wobble 0.45s ease infinite alternate; cursor:grab; }
 body.editing .tile:not(.tile-add):active { cursor:grabbing; }
 body.editing .tile.dragging { opacity:0.4; animation:none; }
-body.editing .tile.drag-over { transform:scale(1.05); animation:none; }
 @keyframes wobble {
   from { transform:rotate(-1deg); }
   to   { transform:rotate( 1deg); }
@@ -1436,8 +1435,10 @@ function makeTile(tile, idx) {
   });
   wrap.appendChild(del);
 
-  // Drag-and-drop reordering (edit mode only)
-  wrap.setAttribute('draggable', 'false');
+  // Drag-and-drop reordering (edit mode only). The grid's own handlers
+  // (initGridDrag) move the tile live while it's dragged and save on drop.
+  // Set here too, because render() rebuilds the tiles while editing.
+  wrap.setAttribute('draggable', document.body.classList.contains('editing') ? 'true' : 'false');
   wrap.dataset.tileId = tile.id;
 
   wrap.addEventListener('dragstart', e => {
@@ -1446,32 +1447,15 @@ function makeTile(tile, idx) {
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', tile.id);
     dragSrcId = tile.id;
+    dragDropped = false;
   });
   wrap.addEventListener('dragend', () => {
     wrap.classList.remove('dragging');
-    document.querySelectorAll('.tile.drag-over').forEach(el => el.classList.remove('drag-over'));
+    const wasDropped = dragDropped;
     dragSrcId = null;
-  });
-  wrap.addEventListener('dragover', e => {
-    if (dragSrcId == null || tile.id === dragSrcId) return;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    wrap.classList.add('drag-over');
-  });
-  wrap.addEventListener('dragleave', () => {
-    wrap.classList.remove('drag-over');
-  });
-  wrap.addEventListener('drop', e => {
-    e.preventDefault();
-    wrap.classList.remove('drag-over');
-    if (dragSrcId == null || tile.id === dragSrcId) return;
-    const tiles = activeProfile().tiles;
-    const fromIdx = tiles.findIndex(t => t.id === dragSrcId);
-    const toIdx = tiles.findIndex(t => t.id === tile.id);
-    if (fromIdx < 0 || toIdx < 0) return;
-    const [moved] = tiles.splice(fromIdx, 1);
-    tiles.splice(toIdx, 0, moved);
-    saveStore(); render();
+    dragDropped = false;
+    // Cancelled (Esc or dropped outside the grid): put the tiles back
+    if (!wasDropped) render();
   });
 
   wrap.addEventListener('click', e => {
@@ -1486,6 +1470,41 @@ function makeTile(tile, idx) {
 }
 
 let dragSrcId = null;
+let dragDropped = false;
+
+// One set of handlers on the grid, so drops land in the gaps between tiles too
+function initGridDrag() {
+  const grid = document.getElementById('grid');
+  grid.addEventListener('dragover', e => {
+    if (dragSrcId == null) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    const dragged = grid.querySelector('.tile.dragging');
+    const over = e.target.closest('.tile');
+    if (!dragged || !over || over === dragged) return;
+    if (over.classList.contains('tile-add')) {
+      // Over "+ Add": move to the end
+      if (dragged.nextElementSibling !== over) grid.insertBefore(dragged, over);
+      return;
+    }
+    const r = over.getBoundingClientRect();
+    const after = e.clientX > r.left + r.width / 2;
+    const ref = after ? over.nextElementSibling : over;
+    if (ref !== dragged && dragged.nextElementSibling !== ref) grid.insertBefore(dragged, ref);
+  });
+  grid.addEventListener('drop', e => {
+    if (dragSrcId == null) return;
+    e.preventDefault();
+    dragDropped = true;
+    const order = [...grid.querySelectorAll('.tile[data-tile-id]')].map(el => el.dataset.tileId);
+    const p = activeProfile();
+    const byId = new Map(p.tiles.map(t => [String(t.id), t]));
+    const next = order.map(id => byId.get(id)).filter(Boolean);
+    if (next.length !== p.tiles.length) { render(); return; }
+    p.tiles = next;
+    saveStore(); render();
+  });
+}
 
 function render() {
   const p = activeProfile();
@@ -1860,6 +1879,7 @@ updateNetButton();
 updateSearchLabel();
 applyThemeVars(getProfileTheme(), getProfileTheme() === 'custom' ? getProfileColors() : null);
 applyAnimations(getProfileAnimations());
+initGridDrag();
 render();
 </script>
 </body>
